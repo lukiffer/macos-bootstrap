@@ -296,6 +296,8 @@ function verify_iterm() {
   check "iTerm2 is installed" is_app "iTerm.app"
   check "iTerm2 reads its preferences from the dotfiles" \
     default_is com.googlecode.iterm2 PrefsCustomFolder "$DOTFILES_BASE_PATH/Settings/iTerm2"
+  check "iTerm2 loads its preferences from that folder" \
+    default_is com.googlecode.iterm2 LoadPrefsFromCustomFolder "1"
 }
 
 function verify_keybase() {

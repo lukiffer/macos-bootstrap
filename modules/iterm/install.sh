@@ -16,6 +16,8 @@ function install() {
 
     echo "Configuring iTerm preferences syncing..."
     defaults write com.googlecode.iterm2 PrefsCustomFolder "$DOTFILES_BASE_PATH/Settings/iTerm2"
+    # Without this flag, iTerm2 stores the folder but keeps loading its default preferences.
+    defaults write com.googlecode.iterm2 LoadPrefsFromCustomFolder -bool true
     echo "Syncing of iTerm preferences enabled."
   fi
 }
