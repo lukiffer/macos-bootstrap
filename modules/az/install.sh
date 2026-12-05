@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
 function describe_actions() {
-  echo "   📦  Install the latest azure-cli package from Homebrew"
+  echo "   📦  Install the latest azure-cli cask from Homebrew"
 }
 
 function install() {
-  install_homebrew_package "azure-cli"
+  install_homebrew_cask "azure-cli"
 }

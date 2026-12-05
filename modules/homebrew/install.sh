@@ -3,6 +3,7 @@
 function describe_actions() {
   echo "   📦  Install homebrew"
   echo "   📦  Upgrade homebrew packages (optional, recommended)"
+  echo "   🧹  Remove unused dependencies and old versions after the upgrade"
 }
 
 function install() {
@@ -31,5 +32,9 @@ function install() {
     # Upgrade packages to the most current version in case they already exist.
     # We're doing this because Homebrew has a non-zero exit code if a package is already installed but isn't the latest.
     brew upgrade
+
+    # Remove dependencies that no installed package needs any more, and old versions of upgraded packages.
+    brew autoremove
+    brew cleanup
   fi
 }

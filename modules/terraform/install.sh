@@ -2,10 +2,9 @@
 
 function describe_actions() {
   echo "   📦  Install the latest terragrunt package from Homebrew"
-  echo "   🛠  Unlink Homebrew-managed terraform binary"
   echo "   📦  Install the latest tfenv package from Homebrew"
   echo "   📦  Install the latest tfsec package from Homebrew"
-  echo "   📦  Install the latest tflint package from Homebrew"
+  echo "   📦  Install the latest tflint cask from the terraform-linters/tap Homebrew tap"
   echo "   📦  Install the latest Terraform version via tfenv"
   echo "   🛠  Configure tfenv to use the latest version by default"
 }
@@ -13,11 +12,9 @@ function describe_actions() {
 function install() {
   install_homebrew_package "terragrunt"
 
-  brew unlink terraform
-
   install_homebrew_package "tfenv"
   install_homebrew_package "tfsec"
-  install_homebrew_package "tflint"
+  install_homebrew_tap_package "cask" "terraform-linters/tap" "tflint"
 
   tfenv install latest
   tfenv use latest
