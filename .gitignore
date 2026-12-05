@@ -1,3 +1,5 @@
 .DS_Store
 .macosbs-mutex--*
 .macos-bootstrap.env
+test/.cache/
+test/e2e/.artifacts/
