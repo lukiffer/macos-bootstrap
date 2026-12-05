@@ -3,6 +3,7 @@
 function describe_actions() {
   echo "   📦  Install homebrew"
   echo "   📦  Upgrade homebrew packages (optional, recommended)"
+  echo "   🧹  Remove unused dependencies and old versions after the upgrade"
 }
 
 function install() {
@@ -22,14 +23,19 @@ function install() {
   echo "Updating Homebrew..."
   brew update
 
-  local -r upgrade_homebrew_packages=$(confirm \
+  local upgrade_homebrew_packages
+  upgrade_homebrew_packages=$(confirm \
     "UPGRADE_HOMEBREW_PACKAGES" \
-    "Do you want to upgrade all installed homebrew packages (recommended)?")
+    "Do you want to upgrade all installed homebrew packages (recommended)?") || return 1
 
 
   if [ "$upgrade_homebrew_packages" == "true" ]; then
     # Upgrade packages to the most current version in case they already exist.
     # We're doing this because Homebrew has a non-zero exit code if a package is already installed but isn't the latest.
     brew upgrade
+
+    # Remove dependencies that no installed package needs any more, and old versions of upgraded packages.
+    brew autoremove
+    brew cleanup
   fi
 }

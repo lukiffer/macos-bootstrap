@@ -16,5 +16,5 @@ function install() {
   rm "1Password.pkg"
 
   echo "Installing 1Password CLI..."
-  brew install --cask 1password/tap/1password-cli
+  install_homebrew_cask "1password-cli"
 }

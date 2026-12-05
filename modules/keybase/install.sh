@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
 function describe_actions() {
-  echo "   📦  Install the latest keybase package from Homebrew"
+  echo "   📦  Install the latest keybase cask from Homebrew"
 }
 
 function install() {
-  install_homebrew_package "keybase"
+  install_homebrew_cask "keybase"
 }
