@@ -105,7 +105,7 @@ function output_matches() {
   shift
   local output
   output=$("$@" 2>&1) || { echo "$output"; return 1; }
-  echo "$output" | grep -Eq "$pattern" || { echo "The output does not match /$pattern/:"; echo "$output"; return 1; }
+  grep -Eq "$pattern" <<< "$output" || { echo "The output does not match /$pattern/:"; echo "$output"; return 1; }
 }
 
 # Usage: default_is <domain> <key> <value>
@@ -116,11 +116,11 @@ function default_is() {
 }
 
 function has_formula() {
-  brew list --formula --versions "$1" | grep -q . || { echo "The formula $1 is not installed"; return 1; }
+  [ -n "$(brew list --formula --versions "${1##*/}")" ] || { echo "The formula $1 is not installed"; return 1; }
 }
 
 function has_cask() {
-  brew list --cask --versions "$1" | grep -q . || { echo "The cask $1 is not installed"; return 1; }
+  [ -n "$(brew list --cask --versions "${1##*/}")" ] || { echo "The cask $1 is not installed"; return 1; }
 }
 
 # Prints "<kind> <name>" for every Homebrew package that a module installs through the helpers.
@@ -193,7 +193,7 @@ function verify_pass() {
 function verify_ssh() {
   check ".ssh links to the dotfiles" links_to "$HOME/.ssh" "$DOTFILES_BASE_PATH/.ssh"
   check "$HOME/.ssh/config has mode 644" output_matches '^644$' stat -f '%Lp' "$HOME/.ssh/config"
-  check "ssh reads the config" output_matches '^usekeychain yes' ssh -G example.invalid
+  check "ssh reads the config from the dotfiles" output_matches "^addkeystoagent true" ssh -G example.invalid
 }
 
 function verify_pre_commit() {
@@ -422,8 +422,10 @@ function verify_brew_doctor() {
   installed_by_run > "$names_path"
 
   local output
-  output="$(brew doctor 2>&1)"
-  if [ -z "$output" ] || echo "$output" | grep -q "Your system is ready to brew"; then
+  # brew doctor exits with 1 when it has warnings. Homebrew colors its output in CI even without a terminal, so the
+  # color codes are removed.
+  output="$(HOMEBREW_NO_COLOR=1 brew doctor 2>&1 | sed $'s/\x1b\\[[0-9;]*m//g')" || true
+  if [ -z "$output" ] || grep -q "Your system is ready to brew" <<< "$output"; then
     check "brew doctor has no warnings" true
     return
   fi
@@ -444,6 +446,11 @@ function verify_brew_doctor() {
   if [ -n "$warning" ]; then
     warnings+=("$warning")
   fi
+  if [ "${#warnings[@]}" -eq 0 ]; then
+    fail "brew doctor printed output that has no warnings in it:"
+    echo "$output" | sed 's/^/          /'
+    return
+  fi
 
   local name named
   for warning in "${warnings[@]}"; do
@@ -451,7 +458,7 @@ function verify_brew_doctor() {
     while IFS= read -r name; do
       [ -n "$name" ] || continue
       # A whole word or a path segment: "tfsec", "hashicorp/tap", ".../Cellar/python@3.14/..."
-      if echo "$warning" | grep -Eq "(^|[^A-Za-z0-9@._+-])$(echo "$name" | sed 's/[.+@]/\\&/g')([^A-Za-z0-9@._+-]|$)"; then
+      if grep -Eq "(^|[^A-Za-z0-9@._+-])$(echo "$name" | sed 's/[.+@]/\\&/g')([^A-Za-z0-9@._+-]|$)" <<< "$warning"; then
         named="$named $name"
       fi
     done < "$names_path"
@@ -497,4 +504,7 @@ function main() {
   [ "$FAILURES" -eq 0 ]
 }
 
-main "$@"
+# Run only when this file is executed, not when a test sources it.
+if [ "${BASH_SOURCE[0]}" == "$0" ]; then
+  main "$@"
+fi

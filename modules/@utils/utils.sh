@@ -132,7 +132,17 @@ function install_app_from_dmg() {
   cp -R "$mount/$app_name" /Applications/
 
   echo "Unmounting DMG..."
-  hdiutil detach "$mount"
+  # macOS scans the copied application, which can keep the disk image busy for a few seconds.
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    if hdiutil detach "$mount" -quiet; then
+      break
+    elif [ "$attempt" -eq 5 ]; then
+      hdiutil detach "$mount" -force
+    else
+      sleep 5
+    fi
+  done
 
   echo "Removing DMG..."
   rm -rf "$download_path"
