@@ -115,6 +115,16 @@ function default_is() {
   [ "$value" == "$3" ] || { echo "defaults read $1 $2 is '$value', not '$3'"; return 1; }
 }
 
+# Passes when the default is an empty array: `defaults read` prints "(" and ")" with nothing between them. A missing key
+# fails, because the macos-dock-clear module writes the empty array and does not delete the key.
+#
+# Usage: default_is_empty_array <domain> <key>
+function default_is_empty_array() {
+  local value
+  value=$(defaults read "$1" "$2" 2>&1) || { echo "$value"; return 1; }
+  [ "$(tr -d '[:space:]' <<< "$value")" == "()" ] || { echo "defaults read $1 $2 is not an empty array:"; echo "$value"; return 1; }
+}
+
 function has_formula() {
   [ -n "$(brew list --formula --versions "${1##*/}")" ] || { echo "The formula $1 is not installed"; return 1; }
 }
@@ -317,8 +327,8 @@ function verify_displayplacer() {
 }
 
 function verify_macos_dock_clear() {
-  check "The dock has no persistent apps" output_matches '^\($' defaults read com.apple.dock persistent-apps
-  check "The dock has no recent apps" output_matches '^\($' defaults read com.apple.dock recent-apps
+  check "The dock has no persistent apps" default_is_empty_array com.apple.dock persistent-apps
+  check "The dock has no recent apps" default_is_empty_array com.apple.dock recent-apps
 }
 
 function verify_macos_dock_autohide() {
@@ -411,8 +421,9 @@ function installed_by_run() {
   } | sort -u
 }
 
-# Runs `brew doctor` and fails on each warning that names a package that the run installed. Warnings that name only
-# packages of the environment (a CI runner image comes with many) are shown, but do not fail.
+# Runs `brew doctor`. When Homebrew had no formulae before the run (a new Mac), every warning fails. Otherwise (a CI
+# runner image comes with many packages), it fails on each warning that names a package that the run installed;
+# warnings that name only packages of the environment are shown, but do not fail.
 function verify_brew_doctor() {
   echo "brew doctor"
   if [ -z "$BASELINE_PATH" ]; then
@@ -460,7 +471,16 @@ function verify_brew_doctor() {
   fi
 
   local name named
+  local baseline_has_packages="true"
+  if [ ! -s "$BASELINE_PATH/formulae.txt" ]; then
+    baseline_has_packages="false"
+  fi
   for warning in "${warnings[@]}"; do
+    if [ "$baseline_has_packages" == "false" ]; then
+      fail "brew doctor has a warning on a Mac that had no Homebrew packages before the run:"
+      echo "$warning" | sed 's/^/          /'
+      continue
+    fi
     named=""
     while IFS= read -r name; do
       [ -n "$name" ] || continue

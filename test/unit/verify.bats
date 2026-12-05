@@ -112,3 +112,47 @@ DOCTOR
   [[ "$output" == *"FAIL  brew doctor warns about what the modules installed: tfsec"* ]] || false
   [[ "$output" != *"%0A"* ]] || false
 }
+
+@test "fails on every warning when Homebrew had no formulae before the run" {
+  : > "$BASELINE_PATH/formulae.txt"
+  cat > "$DOCTOR_OUTPUT" <<'DOCTOR'
+Warning: Your system has a problem that names no package.
+Fix it somehow.
+DOCTOR
+  run verify_brew_doctor
+  [[ "$output" == *"FAIL  brew doctor has a warning on a Mac that had no Homebrew packages before the run"* ]] || false
+  [[ "$output" == *"names no package"* ]] || false
+  [[ "$output" != *"note  "* ]] || false
+}
+
+@test "only notes a warning that names no package when the environment had formulae" {
+  cat > "$DOCTOR_OUTPUT" <<'DOCTOR'
+Warning: Your system has a problem that names no package.
+Fix it somehow.
+DOCTOR
+  run verify_brew_doctor
+  [[ "$output" == *"note  brew doctor warns about the environment"* ]] || false
+  [[ "$output" != *"FAIL"* ]] || false
+}
+
+# default_is_empty_array
+
+@test "default_is_empty_array passes on an empty array" {
+  stub defaults 'printf "(\n)\n"'
+  run default_is_empty_array com.apple.dock persistent-apps
+  [ "$status" -eq 0 ]
+}
+
+@test "default_is_empty_array fails on an array with items" {
+  stub defaults 'printf "(\n        {\n        \"tile-data\" = {};\n    }\n)\n"'
+  run default_is_empty_array com.apple.dock persistent-apps
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"is not an empty array"* ]] || false
+}
+
+@test "default_is_empty_array fails when the key is missing" {
+  stub defaults 'echo "The domain/default pair of (com.apple.dock, persistent-apps) does not exist"; exit 1'
+  run default_is_empty_array com.apple.dock persistent-apps
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"does not exist"* ]] || false
+}
