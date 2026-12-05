@@ -1,0 +1,25 @@
+# Checks that every Homebrew package the modules install still exists under that name and is not deprecated or
+# disabled. Homebrew changes without a commit to this repository, so this also runs every week.
+name: Homebrew packages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Mondays at 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    name: Homebrew package health
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # curl and jq come with the runner image.
+      - name: Check the Homebrew packages
+        run: make packages

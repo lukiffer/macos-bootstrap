@@ -5,5 +5,10 @@ function describe_actions() {
 }
 
 function install() {
-  osascript -e 'tell application "System Events" to set the autohide of the dock preferences to true'
+  # This writes the preference directly. Setting it through System Events needs an automation permission, which
+  # macOS asks the user for in a dialog.
+  defaults write com.apple.dock autohide -bool true
+
+  # Restart the dock process. It is not running when no user is logged in to the desktop, which is not an error.
+  killall Dock || true
 }

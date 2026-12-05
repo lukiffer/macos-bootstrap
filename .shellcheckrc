@@ -1,0 +1,3 @@
+# Resolve `source` paths relative to the script that sources them, and follow them.
+source-path=SCRIPTDIR
+external-sources=true

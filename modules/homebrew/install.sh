@@ -10,14 +10,24 @@ function install() {
   if hash brew 2>/dev/null; then
     echo "Homebrew is already installed."
   else
+    # MACOSBS__HOMEBREW_NONINTERACTIVE=true answers the installer's "Press RETURN to continue" prompt.
+    if [ "$MACOSBS__HOMEBREW_NONINTERACTIVE" == "true" ]; then
+      export NONINTERACTIVE=1
+    fi
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+    local brew_path="/opt/homebrew/bin/brew"
+    if [ ! -x "$brew_path" ]; then
+      brew_path="/usr/local/bin/brew"
+    fi
 
     # We'll use the default `.zprofile` to make sure we can use homebrew from a vanilla base install.
     # The assumption is that the preferred config will be symlinked in a later step.
-    /opt/homebrew/bin/brew shellenv >> "$HOME/.zprofile"
+    if ! grep -qs "$brew_path shellenv" "$HOME/.zprofile"; then
+      echo "eval \"\$($brew_path shellenv)\"" >> "$HOME/.zprofile"
+    fi
 
-    # shellcheck disable=SC1091
-    source "$HOME/.zprofile"
+    eval "$("$brew_path" shellenv)"
   fi
 
   echo "Updating Homebrew..."

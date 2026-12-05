@@ -5,11 +5,6 @@ function describe_actions() {
   echo "   🛠  Configure syncing of the GPG keychain"
 }
 
-function symlink_file() {
-  local -r filename="$1"
-  ln -s "$DOTFILES_BASE_PATH/.gnupg/$filename" "$HOME/.gnupg/$filename"
-}
-
 function install() {
   install_homebrew_package "gnupg"
 
@@ -20,11 +15,14 @@ function install() {
   else
     echo "Symlinking GPG configuration to $DOTFILES_BASE_PATH..."
     mkdir -p "$gpg_config_path"
-    chmod -h 700 "$DOTFILES_BASE_PATH/.gnupg"
+    chmod 700 "$gpg_config_path"
+    if [ -d "$DOTFILES_BASE_PATH/.gnupg" ]; then
+      chmod 700 "$DOTFILES_BASE_PATH/.gnupg"
+    fi
 
-    symlink_file "crls.d"
-    symlink_file "openpgp-revocs.d"
-    symlink_file "private-keys-v1.d"
-    symlink_file "trustdb.gpg"
+    link_dotfile ".gnupg/crls.d"
+    link_dotfile ".gnupg/openpgp-revocs.d"
+    link_dotfile ".gnupg/private-keys-v1.d"
+    link_dotfile ".gnupg/trustdb.gpg"
   fi
 }

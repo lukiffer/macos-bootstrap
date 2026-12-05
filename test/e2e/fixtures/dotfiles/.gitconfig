@@ -1,0 +1,4 @@
+# Test fixture: a .gitconfig for the end-to-end run.
+[user]
+	name = macOS Bootstrap Test
+	email = test@example.invalid

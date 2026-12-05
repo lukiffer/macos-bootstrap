@@ -5,15 +5,5 @@ function describe_actions() {
 }
 
 function install() {
-  echo "Downloading Postman..."
-  curl -fsSL https://dl.pstmn.io/download/latest/osx > postman.zip
-
-  echo "Unzipping Postman application..."
-  unzip postman.zip
-
-  echo "Moving Postman application into place..."
-  mv Postman.app /Applications/
-
-  echo "Cleaning up Postman archive file..."
-  rm -rf postman.zip
+  install_app_from_zip "https://dl.pstmn.io/download/latest/osx" "Postman.app"
 }

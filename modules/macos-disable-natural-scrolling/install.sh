@@ -5,5 +5,6 @@ function describe_actions() {
 }
 
 function install() {
-  defaults write NSGlobalDomain com.apple.swipescrolldirection -bool true
+  # Natural scrolling is on when this is true.
+  defaults write NSGlobalDomain com.apple.swipescrolldirection -bool false
 }

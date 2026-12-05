@@ -5,8 +5,5 @@ function describe_actions() {
 }
 
 function install() {
-  curl -sL "https://go.microsoft.com/fwlink/?LinkID=620882" > vscode.zip
-  unzip vscode.zip
-  mv "Visual Studio Code.app" /Applications
-  rm -rf vscode.zip
+  install_app_from_zip "https://go.microsoft.com/fwlink/?LinkID=620882" "Visual Studio Code.app"
 }

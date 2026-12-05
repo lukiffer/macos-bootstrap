@@ -83,7 +83,7 @@ function choose() {
 function install_homebrew_package() {
   local -r package_name="$1"
   echo "Installing homebrew package $package_name..."
-  brew install "$package_name"
+  brew install --formula "$package_name"
 }
 
 function install_homebrew_cask() {
@@ -107,23 +107,107 @@ function install_homebrew_tap_package() {
   brew install "--$kind" "$tap/$name"
 }
 
+# Copies an application from a disk image to /Applications. An application that is already there stays as it is.
+#
+# Usage: install_app_from_dmg <URL> <application name, e.g. "Google Chrome.app">
 function install_app_from_dmg() {
   local -r dmg_url="$1"
   local -r app_name="$2"
-  local -r mount="$HOME/.install"
+
+  if [ -d "/Applications/$app_name" ]; then
+    echo "$app_name is already installed in /Applications."
+    return 0
+  fi
+
+  local -r download_path="$(mktemp -d)"
+  local -r mount="$download_path/mount"
 
   echo "Downloading DMG from $dmg_url..."
-  curl -fsSL "$dmg_url" > install.dmg
+  curl -fsSL "$dmg_url" > "$download_path/install.dmg"
 
   echo "Mounting DMG..."
-  hdiutil attach install.dmg -mountpoint "$mount"
+  hdiutil attach "$download_path/install.dmg" -mountpoint "$mount" -nobrowse -noautoopen
 
   echo "Copying application to /Applications..."
   cp -R "$mount/$app_name" /Applications/
 
   echo "Unmounting DMG..."
-  hdiutil detach "$mount"
+  # macOS scans the copied application, which can keep the disk image busy for a few seconds.
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    if hdiutil detach "$mount" -quiet; then
+      break
+    elif [ "$attempt" -eq 5 ]; then
+      hdiutil detach "$mount" -force
+    else
+      sleep 5
+    fi
+  done
 
   echo "Removing DMG..."
-  rm -rf install.dmg
+  rm -rf "$download_path"
+}
+
+# Copies an application from a zip archive to /Applications. An application that is already there stays as it is.
+#
+# Usage: install_app_from_zip <URL> <application name, e.g. "Postman.app">
+function install_app_from_zip() {
+  local -r zip_url="$1"
+  local -r app_name="$2"
+
+  if [ -d "/Applications/$app_name" ]; then
+    echo "$app_name is already installed in /Applications."
+    return 0
+  fi
+
+  local -r download_path="$(mktemp -d)"
+
+  echo "Downloading $zip_url..."
+  curl -fsSL "$zip_url" > "$download_path/install.zip"
+
+  echo "Unzipping $app_name..."
+  unzip -q "$download_path/install.zip" -d "$download_path"
+
+  echo "Moving $app_name to /Applications..."
+  mv "$download_path/$app_name" /Applications/
+
+  echo "Removing the archive..."
+  rm -rf "$download_path"
+}
+
+# Symlinks a file or directory in the home directory to the same path in the dotfiles directory ($DOTFILES_BASE_PATH),
+# e.g. `link_dotfile .zshrc`. A file that is already at the target is moved aside to <target>.macosbs-backup-<time>.
+# When the dotfiles directory is the home directory (dotfile synchronization is off), the file is already in place and
+# nothing changes. When the dotfiles directory has no such file, it prints a warning and links nothing.
+#
+# Usage: link_dotfile <path relative to the home directory>
+function link_dotfile() {
+  local -r relative_path="$1"
+  local -r source="$DOTFILES_BASE_PATH/$relative_path"
+  local -r target="$HOME/$relative_path"
+
+  if [ -z "$DOTFILES_BASE_PATH" ] || [ "$DOTFILES_BASE_PATH" -ef "$HOME" ]; then
+    echo "Dotfile synchronization is off; $target stays as it is."
+    return 0
+  fi
+
+  if [ ! -e "$source" ]; then
+    echo >&2 "Warning: $source does not exist, so $target is not linked to it."
+    return 0
+  fi
+
+  if [ -L "$target" ] && [ "$(readlink "$target")" == "$source" ]; then
+    echo "$target already links to $source."
+    return 0
+  fi
+
+  if [ -e "$target" ] || [ -L "$target" ]; then
+    local -r backup="$target.macosbs-backup-$(date +%Y%m%d%H%M%S)"
+    echo "Moving the existing $target to $backup..."
+    mv "$target" "$backup"
+  fi
+
+  mkdir -p "$(dirname "$target")"
+  ln -s "$source" "$target"
+  echo "Linked $target to $source."
 }

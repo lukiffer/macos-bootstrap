@@ -1,0 +1,62 @@
+# Lint, unit tests, and the end-to-end run of the whole bootstrap. See the Testing section of the README.
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install pre-commit
+        run: pip install pre-commit
+      # ShellCheck comes with the runner image.
+      - name: Lint
+        run: make lint
+
+  unit:
+    name: Unit tests (macOS /bin/bash 3.2)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Unit tests
+        run: make unit
+
+  e2e:
+    name: End-to-end run (GitHub-hosted macOS runner)
+    runs-on: macos-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      # The runner is not a new Mac: it comes with Homebrew and many tools. This step makes the differences that the
+      # bootstrap cannot handle explicit; see the script.
+      - name: Prepare the runner
+        run: test/e2e/github-actions/prepare.sh
+      - name: Run the bootstrap from init.sh and verify it
+        run: |
+          test/e2e/run.sh --yes-this-machine \
+            --artifacts "$RUNNER_TEMP/e2e" \
+            test/e2e/profile.env \
+            test/e2e/github-actions/profile.env
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-logs
+          path: ${{ runner.temp }}/e2e
+          if-no-files-found: ignore
