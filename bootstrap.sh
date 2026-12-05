@@ -7,7 +7,8 @@ SCRIPT_PATH="$(
   pwd -P
 )"
 
-# The directory that holds the mutex files of the modules that have run.
+# The directory that holds the mutex files of the modules that have run. bootstrap sets it again after it loads the env
+# file, which can set MACOSBS__STATE_PATH.
 STATE_PATH="${MACOSBS__STATE_PATH:-$HOME/.macos-bootstrap}"
 
 # Prints the name of the environment variable that answers the run prompt of a module, e.g. MACOSBS__RUN_AWS_CLI for
@@ -118,8 +119,8 @@ function run_module() {
 }
 
 # Loads the environment file, which can answer every prompt (see the README). MACOSBS__ENV_FILE names the file; it
-# defaults to .macos-bootstrap.env in the repository. Variables in the file replace variables of the same name that are
-# already set.
+# defaults to .macos-bootstrap.env in the repository. A MACOSBS__ variable that is already set in the environment keeps
+# its value; the file's value for it is ignored.
 function load_environment() {
   local env_path="$SCRIPT_PATH/.macos-bootstrap.env"
 
@@ -133,10 +134,23 @@ function load_environment() {
 
   if [ -f "$env_path" ]; then
     echo "Loading the environment file $env_path..."
+    # Remember the MACOSBS__ variables that are set now, to put their values back after the file has set them.
+    local name
+    local -a kept_names=() kept_values=()
+    for name in $(compgen -v | grep '^MACOSBS__' || true); do
+      kept_names+=("$name")
+      kept_values+=("${!name}")
+    done
+
     set -a
     # shellcheck disable=SC1090
     . "$env_path"
     set +a
+
+    local index
+    for index in "${!kept_names[@]}"; do
+      export "${kept_names[$index]}=${kept_values[$index]}"
+    done
     echo "Environment file loaded."
   fi
 }
@@ -190,6 +204,7 @@ function bootstrap() {
   # Load environment file if it exists
   load_environment
 
+  STATE_PATH="${MACOSBS__STATE_PATH:-$HOME/.macos-bootstrap}"
   mkdir -p "$STATE_PATH"
   configure_homebrew
 

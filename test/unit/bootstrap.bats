@@ -169,6 +169,28 @@ ENV
   [ "$output" == "false" ]
 }
 
+@test "a variable that is already set in the environment wins over the env file" {
+  cat > "$BATS_TEST_TMPDIR/test.env" <<'ENV'
+MACOSBS__RUN_XCODE=false
+MACOSBS__RUN_ALL=false
+ENV
+  export MACOSBS__ENV_FILE="$BATS_TEST_TMPDIR/test.env"
+  export MACOSBS__RUN_XCODE=true
+  load_environment > /dev/null
+  [ "$MACOSBS__RUN_XCODE" == "true" ]
+  [ "$MACOSBS__RUN_ALL" == "false" ]
+  run bash -c 'echo "$MACOSBS__RUN_XCODE $MACOSBS__RUN_ALL"'
+  [ "$output" == "true false" ]
+}
+
+@test "a variable that is set to an empty value in the environment wins over the env file" {
+  echo "MACOSBS__RUN_XCODE=true" > "$BATS_TEST_TMPDIR/test.env"
+  export MACOSBS__ENV_FILE="$BATS_TEST_TMPDIR/test.env"
+  export MACOSBS__RUN_XCODE=
+  load_environment > /dev/null
+  [ -z "$MACOSBS__RUN_XCODE" ]
+}
+
 @test "load_environment loads .macos-bootstrap.env from the repository by default" {
   SCRIPT_PATH="$BATS_TEST_TMPDIR/repo"
   mkdir -p "$SCRIPT_PATH"
@@ -246,6 +268,43 @@ ENV
   for module in $modules; do
     [ "$(cat "$HOME/.macos-bootstrap/.macosbs-mutex--$module")" == "opted-out" ]
   done
+}
+
+@test "MACOSBS__STATE_PATH from the env file sets where the mutex files go" {
+  cat > "$BATS_TEST_TMPDIR/test.env" <<ENV
+MACOSBS__RUN_ALL=false
+MACOSBS__USE_ICLOUD_DOTFILES=false
+MACOSBS__STATE_PATH="$BATS_TEST_TMPDIR/state from file"
+ENV
+  run bash -c 'MACOSBS__ENV_FILE="$2" "$1"' bash "$REPO_PATH/bootstrap.sh" "$BATS_TEST_TMPDIR/test.env" < /dev/null
+  [ "$status" -eq 0 ]
+  [ "$(cat "$BATS_TEST_TMPDIR/state from file/.macosbs-mutex--homebrew")" == "opted-out" ]
+  [ ! -e "$HOME/.macos-bootstrap" ]
+}
+
+@test "MACOSBS__STATE_PATH in the environment wins over the env file" {
+  cat > "$BATS_TEST_TMPDIR/test.env" <<ENV
+MACOSBS__RUN_ALL=false
+MACOSBS__USE_ICLOUD_DOTFILES=false
+MACOSBS__STATE_PATH="$BATS_TEST_TMPDIR/state from file"
+ENV
+  run bash -c 'MACOSBS__STATE_PATH="$3" MACOSBS__ENV_FILE="$2" "$1"' bash "$REPO_PATH/bootstrap.sh" \
+    "$BATS_TEST_TMPDIR/test.env" "$BATS_TEST_TMPDIR/state from env" < /dev/null
+  [ "$status" -eq 0 ]
+  [ -f "$BATS_TEST_TMPDIR/state from env/.macosbs-mutex--homebrew" ]
+  [ ! -e "$BATS_TEST_TMPDIR/state from file" ]
+}
+
+@test "MACOSBS__RUN_SHELL_UTILS in the environment wins over the env file in a whole run" {
+  cat > "$BATS_TEST_TMPDIR/test.env" <<'ENV'
+MACOSBS__RUN_ALL=false
+MACOSBS__USE_ICLOUD_DOTFILES=false
+MACOSBS__RUN_SHELL_UTILS=true
+ENV
+  run bash -c 'MACOSBS__RUN_SHELL_UTILS=false MACOSBS__ENV_FILE="$2" "$1"' bash "$REPO_PATH/bootstrap.sh" \
+    "$BATS_TEST_TMPDIR/test.env" < /dev/null
+  [ "$status" -eq 0 ]
+  [ "$(cat "$HOME/.macos-bootstrap/.macosbs-mutex--shell-utils")" == "opted-out" ]
 }
 
 @test "every module directory is in the bootstrap sequence" {
