@@ -108,11 +108,40 @@ function record_baseline() {
   : > "$baseline_path/taps.txt"
 }
 
+# Creates a placeholder app bundle for each built-in app that the macos-remove-builtin-apps module removes and that this
+# machine does not have (a new Tart virtual machine and a CI runner have none of them), so that the module's removal is
+# really checked.
+function prepare_builtin_apps() {
+  local app
+  for app in GarageBand Keynote Numbers Pages iMovie; do
+    if [ -e "/Applications/$app.app" ]; then
+      continue
+    fi
+    sudo mkdir -p "/Applications/$app.app/Contents"
+    sudo tee "/Applications/$app.app/Contents/Info.plist" > /dev/null <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>com.example.macosbs-placeholder.$app</string>
+	<key>CFBundleName</key>
+	<string>$app</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+</dict>
+</plist>
+PLIST
+    log "Created the placeholder /Applications/$app.app for the module that removes it."
+  done
+}
+
 function main() {
   parse_arguments "$@"
   prepare_dotfiles
   write_env_file
   record_baseline
+  prepare_builtin_apps
 
   export MACOSBS__REPOSITORY_URL="$REPOSITORY"
   export MACOSBS__REPOSITORY_REF="$REF"
@@ -123,7 +152,8 @@ function main() {
   log "Running init.sh from $REPOSITORY ($REF). Output: $ARTIFACTS_PATH/bootstrap.log"
   local result=0
   # No input: a prompt that the profile does not answer reads end of input, so it cannot wait.
-  bash "$REPO_PATH/init.sh" < /dev/null 2>&1 | tee "$ARTIFACTS_PATH/bootstrap.log" || result=$?
+  # init.sh runs as the README says to run it: as the text of the script, not as a file.
+  bash -c "$(cat "$REPO_PATH/init.sh")" < /dev/null 2>&1 | tee "$ARTIFACTS_PATH/bootstrap.log" || result=$?
   if [ "$result" -ne 0 ]; then
     log "The bootstrap FAILED with exit code $result. Running verify.sh anyway, to show what is in place."
   fi

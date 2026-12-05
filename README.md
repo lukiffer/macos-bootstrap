@@ -38,15 +38,24 @@ handle duplicate runs.
 ### Unattended mode
 
 Environment variables can answer every prompt, so a run needs no input. Set them in the environment, or put them in an
-env file: `~/.macos-bootstrap/.macos-bootstrap.env`, or the file that `MACOSBS__ENV_FILE` names. The file is a shell
-script of `NAME=value` lines; its values replace variables of the same name that are already set.
+env file, a shell script of `NAME=value` lines. A `MACOSBS__` variable that is already set in the environment wins over
+the same variable in the file, so `MACOSBS__RUN_XCODE=true ./bootstrap.sh` runs the Xcode module whatever the file says.
+
+The file is the one that `MACOSBS__ENV_FILE` names, or else `.macos-bootstrap.env` in the repository
+(`~/.macos-bootstrap/.macos-bootstrap.env`). On a first run, keep the file outside `~/.macos-bootstrap` and name it with
+`MACOSBS__ENV_FILE`: `init.sh` clones into `~/.macos-bootstrap`, and `git clone` fails when that directory already has
+files in it.
 
 ```bash
-# ~/.macos-bootstrap/.macos-bootstrap.env
+# ~/macos-bootstrap.env
 MACOSBS__RUN_ALL=true
 MACOSBS__RUN_XCODE=false
 MACOSBS__USE_ICLOUD_DOTFILES=true
 MACOSBS__DOCKER_RUNTIME=colima
+```
+
+```bash
+MACOSBS__ENV_FILE=~/macos-bootstrap.env bash -c "$(curl -sL https://raw.githubusercontent.com/lukiffer/macos-bootstrap/main/init.sh)"
 ```
 
 | Variable | Values | Answers |
@@ -60,8 +69,8 @@ MACOSBS__DOCKER_RUNTIME=colima
 | `MACOSBS__ZSH_CHANGE_SHELL` | `false` | Keeps the Oh My Zsh installer from changing your login shell (which asks for your password). |
 | `MACOSBS__DOCKER_RUNTIME` | `colima`, `docker-desktop`, `none` | The container runtime that the docker module installs. |
 | `MACOSBS__HOMEBREW_ASK` | `true` | Keeps Homebrew's confirmation prompt for `brew install`. By default the bootstrap sets `HOMEBREW_NO_ASK=1`, because you already chose to run the module. |
-| `MACOSBS__ENV_FILE` | a path | The env file to load. |
-| `MACOSBS__STATE_PATH` | a path | Where the mutex files go (default `~/.macos-bootstrap`). |
+| `MACOSBS__ENV_FILE` | a path | The env file to load. Set it in the environment. |
+| `MACOSBS__STATE_PATH` | a path | Where the mutex files go (default `~/.macos-bootstrap`). It can be set in the env file. |
 
 A value other than the ones listed stops the bootstrap with an error. The modules that install Mac App Store apps
 (`mas install`) need you to be signed in to the App Store.
@@ -98,8 +107,11 @@ this repository. The test profile [`test/e2e/profile.env`](./test/e2e/profile.en
 dotfile modules link to a copy of [`test/e2e/fixtures/dotfiles`](./test/e2e/fixtures/dotfiles). The profile runs
 every module except the 8 that install Mac App Store apps (`xcode`, `kaleidoscope`, `integrity-pro`,
 `microsoft-remote-desktop`, `synalyze-it-pro`, `menubar-clock`, `magnet`, `slack`), which need a signed-in Apple ID.
-Then [`test/e2e/verify.sh`](./test/e2e/verify.sh) checks the end state of each module that ran, and that `brew doctor`
-has no warning about the packages that the run installed.
+It runs `init.sh` the way this README does, as `bash -c "$(cat init.sh)"`. Before it starts, it creates a placeholder
+app for each of GarageBand, Keynote, Numbers, Pages, and iMovie that the machine lacks (a new Mac and a CI runner have
+none), so that the check of `macos-remove-builtin-apps` sees a removal. Then [`test/e2e/verify.sh`](./test/e2e/verify.sh)
+checks the end state of each module that ran, and `brew doctor`: on a machine that had no Homebrew formulae before the
+run, every warning fails; on one that had some, a warning fails when it names a package that the run installed.
 
 Because it changes the whole machine, `run.sh` runs only with `--yes-this-machine`, in a throwaway machine:
 
@@ -114,8 +126,8 @@ Because it changes the whole machine, `run.sh` runs only with `--yes-this-machin
   Command Line Tools, Rosetta, Homebrew with about 130 formulae, Google Chrome, and its own `.zshrc`, `.gitconfig`,
   and `.ssh` (the dotfile modules move them aside). [`test/e2e/github-actions/`](./test/e2e/github-actions) holds the
   runner's addition to the test profile (no `brew upgrade` of the preinstalled packages) and its preparation.
-  `run.sh` records what Homebrew had before the run, and `verify.sh` ignores `brew doctor` warnings that name only
-  packages that the runner image brought.
+  `run.sh` records what Homebrew had before the run, and `verify.sh` only notes `brew doctor` warnings that name
+  only packages that the runner image brought.
 
 ### CI
 
@@ -127,6 +139,10 @@ Because it changes the whole machine, `run.sh` runs only with `--yes-this-machin
 The weekly run catches upstream changes (a package that Homebrew renames, deprecates, or removes) that break the
 modules without a commit to this repository. GitHub-hosted runners cannot run virtual machines, so the Tart run is
 local only.
+
+GitHub disables `schedule` triggers in a public repository after 60 days without repository activity, so the weekly
+run can stop without notice. To start it again, open the repository's **Actions** tab, select the **Homebrew packages**
+workflow, and select **Enable workflow**.
 
 ## Contributing
 
