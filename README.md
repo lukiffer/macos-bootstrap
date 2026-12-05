@@ -111,7 +111,8 @@ It runs `init.sh` the way this README does, as `bash -c "$(cat init.sh)"`. Befor
 app for each of GarageBand, Keynote, Numbers, Pages, and iMovie that the machine lacks (a new Mac and a CI runner have
 none), so that the check of `macos-remove-builtin-apps` sees a removal. Then [`test/e2e/verify.sh`](./test/e2e/verify.sh)
 checks the end state of each module that ran, and `brew doctor`: on a machine that had no Homebrew formulae before the
-run, every warning fails; on one that had some, a warning fails when it names a package that the run installed.
+run, every warning fails, except the one about macOS's own root certificates in `/etc/ssl/cert.pem`, which no module
+changes; on one that had some, a warning fails when it names a package that the run installed.
 
 Because it changes the whole machine, `run.sh` runs only with `--yes-this-machine`, in a throwaway machine:
 

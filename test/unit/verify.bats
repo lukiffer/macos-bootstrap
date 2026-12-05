@@ -125,6 +125,18 @@ DOCTOR
   [[ "$output" != *"note  "* ]] || false
 }
 
+@test "only notes the warning about macOS's root certificates when Homebrew had no formulae before the run" {
+  : > "$BASELINE_PATH/formulae.txt"
+  cat > "$DOCTOR_OUTPUT" <<'DOCTOR'
+Warning: Root certificates in /etc/ssl/cert.pem can trust compromised CAs.
+Command-line tools using this file may accept forged TLS certificates:
+  AAA Certificate Services
+DOCTOR
+  run verify_brew_doctor
+  [[ "$output" == *"note  brew doctor warns about macOS's own root certificates"* ]] || false
+  [[ "$output" != *"FAIL"* ]] || false
+}
+
 @test "only notes a warning that names no package when the environment had formulae" {
   cat > "$DOCTOR_OUTPUT" <<'DOCTOR'
 Warning: Your system has a problem that names no package.

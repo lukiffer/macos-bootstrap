@@ -421,7 +421,8 @@ function installed_by_run() {
   } | sort -u
 }
 
-# Runs `brew doctor`. When Homebrew had no formulae before the run (a new Mac), every warning fails. Otherwise (a CI
+# Runs `brew doctor`. When Homebrew had no formulae before the run (a new Mac), every warning fails, except the one about
+# macOS's own root certificates. Otherwise (a CI
 # runner image comes with many packages), it fails on each warning that names a package that the run installed;
 # warnings that name only packages of the environment are shown, but do not fail.
 function verify_brew_doctor() {
@@ -476,6 +477,13 @@ function verify_brew_doctor() {
     baseline_has_packages="false"
   fi
   for warning in "${warnings[@]}"; do
+    # macOS's own certificate bundle (/etc/ssl/cert.pem) has roots that Homebrew warns about on a new macOS release. No
+    # module changes that file, so this one warning is only noted.
+    if [[ "$warning" == "Warning: Root certificates in /etc/ssl/cert.pem"* ]]; then
+      echo "  note  brew doctor warns about macOS's own root certificates, which no module changes:"
+      echo "$warning" | sed 's/^/          /'
+      continue
+    fi
     if [ "$baseline_has_packages" == "false" ]; then
       fail "brew doctor has a warning on a Mac that had no Homebrew packages before the run:"
       echo "$warning" | sed 's/^/          /'
