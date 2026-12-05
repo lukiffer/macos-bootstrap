@@ -33,14 +33,14 @@ function setup() {
   run --separate-stderr confirm SOME_QUESTION "Do it?" < /dev/null
   [ "$status" -eq 1 ]
   [ -z "$output" ]
-  [[ "$stderr" == *"MACOSBS__SOME_QUESTION must be true or false"* ]]
+  [[ "$stderr" == *"MACOSBS__SOME_QUESTION must be true or false"* ]] || false
 }
 
 @test "confirm asks without an override and prints true for y" {
   run --separate-stderr confirm SOME_QUESTION "Do it?" <<< "y"
   [ "$status" -eq 0 ]
   [ "$output" == "true" ]
-  [[ "$stderr" == *"Do it? (y/N)"* ]]
+  [[ "$stderr" == *"Do it? (y/N)"* ]] || false
 }
 
 @test "confirm asks without an override and prints false for any other answer" {
@@ -69,16 +69,16 @@ function choose_runtime() {
   run --separate-stderr choose_runtime < /dev/null
   [ "$status" -eq 1 ]
   [ -z "$output" ]
-  [[ "$stderr" == *"MACOSBS__RUNTIME must be one of: colima docker-desktop none"* ]]
+  [[ "$stderr" == *"MACOSBS__RUNTIME must be one of: colima docker-desktop none"* ]] || false
 }
 
 @test "choose lists the options and prints the one whose number is the answer" {
   run --separate-stderr choose_runtime <<< "1"
   [ "$status" -eq 0 ]
   [ "$output" == "colima" ]
-  [[ "$stderr" == *"Which runtime?"* ]]
-  [[ "$stderr" == *"1) Colima"* ]]
-  [[ "$stderr" == *"3) None (default)"* ]]
+  [[ "$stderr" == *"Which runtime?"* ]] || false
+  [[ "$stderr" == *"1) Colima"* ]] || false
+  [[ "$stderr" == *"3) None (default)"* ]] || false
 }
 
 @test "choose prints the default for an empty answer, a number out of range, or text" {
@@ -128,7 +128,7 @@ brew trust --formula hashicorp/tap/packer" ]
   stub brew 'exit 1'
   run bash -c 'set -e; . "$1"; install_homebrew_package jq; echo after' bash "$REPO_PATH/modules/@utils/utils.sh"
   [ "$status" -eq 1 ]
-  [[ "$output" != *after* ]]
+  [[ "$output" != *after* ]] || false
 }
 
 # link_dotfile
@@ -176,7 +176,7 @@ brew trust --formula hashicorp/tap/packer" ]
   echo "local" > "$HOME/.p10k.zsh"
   run --separate-stderr link_dotfile .p10k.zsh
   [ "$status" -eq 0 ]
-  [[ "$stderr" == *"does not exist"* ]]
+  [[ "$stderr" == *"does not exist"* ]] || false
   [ "$(cat "$HOME/.p10k.zsh")" == "local" ]
 }
 
@@ -186,6 +186,6 @@ brew trust --formula hashicorp/tap/packer" ]
   ln -s "$DOTFILES_BASE_PATH/.ssh" "$HOME/.ssh"
   run link_dotfile .ssh
   [ "$status" -eq 0 ]
-  [[ "$output" == *"already links"* ]]
+  [[ "$output" == *"already links"* ]] || false
   [ -z "$(ls -d "$HOME"/.ssh.macosbs-backup-* 2>/dev/null)" ]
 }

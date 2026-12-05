@@ -33,6 +33,8 @@ function run_lint() {
   shellcheck --external-sources "${scripts[@]}"
   echo "shellcheck passed on ${#scripts[@]} scripts."
 
+  bash "$REPO_PATH/test/check-bats-assertions.sh"
+
   echo "Running the pre-commit hooks..."
   pre-commit run --all-files --show-diff-on-failure
 }

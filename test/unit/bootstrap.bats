@@ -9,7 +9,6 @@ function setup() {
   common_setup
   # shellcheck source=../../bootstrap.sh
   . "$REPO_PATH/bootstrap.sh"
-  set +e
   STATE_PATH="$BATS_TEST_TMPDIR/state"
   mkdir -p "$STATE_PATH"
 }
@@ -45,7 +44,7 @@ MODULE
   run --separate-stderr should_run_module aws-cli < /dev/null
   [ "$status" -eq 0 ]
   [ "$output" == "true" ]
-  [[ "$stderr" == *"Using MACOSBS__RUN_AWS_CLI=true"* ]]
+  [[ "$stderr" == *"Using MACOSBS__RUN_AWS_CLI=true"* ]] || false
 }
 
 @test "MACOSBS__RUN_ALL answers the prompt of a module without its own override" {
@@ -67,13 +66,13 @@ MODULE
   export MACOSBS__RUN_ALL=yes
   run --separate-stderr should_run_module gh < /dev/null
   [ "$status" -eq 1 ]
-  [[ "$stderr" == *"MACOSBS__RUN_ALL must be true or false, not 'yes'"* ]]
+  [[ "$stderr" == *"MACOSBS__RUN_ALL must be true or false, not 'yes'"* ]] || false
 }
 
 @test "without an override it asks, and only y runs the module" {
   run --separate-stderr should_run_module gh <<< "y"
   [ "$output" == "true" ]
-  [[ "$stderr" == *"Do you want to run this module? (y/N)"* ]]
+  [[ "$stderr" == *"Do you want to run this module? (y/N)"* ]] || false
   run --separate-stderr should_run_module gh <<< "n"
   [ "$output" == "false" ]
   run --separate-stderr should_run_module gh < /dev/null
@@ -88,8 +87,8 @@ MODULE
   export MACOSBS__RUN_SAMPLE=true
   run run_module sample < /dev/null
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Do something"* ]]
-  [[ "$output" == *"sample installed"* ]]
+  [[ "$output" == *"Do something"* ]] || false
+  [[ "$output" == *"sample installed"* ]] || false
   [ "$(cat "$STATE_PATH/.macosbs-mutex--sample")" == "ran" ]
 }
 
@@ -98,7 +97,7 @@ MODULE
   export MACOSBS__RUN_SAMPLE=false
   run run_module sample < /dev/null
   [ "$status" -eq 0 ]
-  [[ "$output" != *"sample installed"* ]]
+  [[ "$output" != *"sample installed"* ]] || false
   [ "$(cat "$STATE_PATH/.macosbs-mutex--sample")" == "opted-out" ]
 }
 
@@ -108,8 +107,8 @@ MODULE
   touch "$STATE_PATH/.macosbs-mutex--sample"
   run run_module sample < /dev/null
   [ "$status" -eq 0 ]
-  [[ "$output" == *"has already been run"* ]]
-  [[ "$output" != *"sample installed"* ]]
+  [[ "$output" == *"has already been run"* ]] || false
+  [[ "$output" != *"sample installed"* ]] || false
 }
 
 @test "a failing command stops the module and the bootstrap, and writes no mutex" {
@@ -118,8 +117,8 @@ echo "after the failure"'
   export MACOSBS__RUN_SAMPLE=true
   run run_module sample < /dev/null
   [ "$status" -eq 1 ]
-  [[ "$output" != *"after the failure"* ]]
-  [[ "$output" == *"The module sample failed"* ]]
+  [[ "$output" != *"after the failure"* ]] || false
+  [[ "$output" == *"The module sample failed"* ]] || false
   [ ! -e "$STATE_PATH/.macosbs-mutex--sample" ]
 }
 
@@ -129,7 +128,7 @@ echo "after the failure"'
   export MACOSBS__RUN_SAMPLE=true
   run run_module sample < /dev/null
   [ "$status" -eq 1 ]
-  [[ "$output" != *"after the failure"* ]]
+  [[ "$output" != *"after the failure"* ]] || false
 }
 
 @test "a module that fails on an invalid prompt override stops the bootstrap" {
@@ -140,15 +139,17 @@ echo "answer: $answer"'
   export MACOSBS__SAMPLE_QUESTION=maybe
   run run_module sample < /dev/null
   [ "$status" -eq 1 ]
-  [[ "$output" != *"answer:"* ]]
+  [[ "$output" != *"answer:"* ]] || false
 }
 
 @test "an invalid run override stops the bootstrap before the module runs" {
   fake_module sample 'echo "sample installed"'
   export MACOSBS__RUN_SAMPLE=sure
-  run run_module sample < /dev/null
+  # bats runs a function without errexit, but the bootstrap runs with it, so this runs in a new shell.
+  run bash -c 'set -e; . "$1"; SCRIPT_PATH="$2"; STATE_PATH="$3"; run_module sample' bash \
+    "$REPO_PATH/bootstrap.sh" "$SCRIPT_PATH" "$STATE_PATH" < /dev/null
   [ "$status" -ne 0 ]
-  [[ "$output" != *"sample installed"* ]]
+  [[ "$output" != *"sample installed"* ]] || false
   [ ! -e "$STATE_PATH/.macosbs-mutex--sample" ]
 }
 
@@ -188,7 +189,7 @@ ENV
   export MACOSBS__ENV_FILE="$BATS_TEST_TMPDIR/missing.env"
   run --separate-stderr load_environment
   [ "$status" -eq 1 ]
-  [[ "$stderr" == *"does not exist"* ]]
+  [[ "$stderr" == *"does not exist"* ]] || false
 }
 
 # init_dotfiles
@@ -237,8 +238,8 @@ ENV
   run bash -c 'MACOSBS__RUN_ALL=false MACOSBS__USE_ICLOUD_DOTFILES=false "$1"' bash "$REPO_PATH/bootstrap.sh" \
     < /dev/null
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Completed bootstrap sequence."* ]]
-  [[ "$output" != *"(y/N)"* ]]
+  [[ "$output" == *"Completed bootstrap sequence."* ]] || false
+  [[ "$output" != *"(y/N)"* ]] || false
   local modules
   modules=$(sed -nE 's/^[[:space:]]*run_module "([^"]+)".*/\1/p' "$REPO_PATH/bootstrap.sh")
   local module

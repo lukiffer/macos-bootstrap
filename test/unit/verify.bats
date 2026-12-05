@@ -40,7 +40,7 @@ You should find replacements for the following formulae:
   tfsec
 DOCTOR
   run verify_brew_doctor
-  [[ "$output" == *"FAIL  brew doctor warns about what the modules installed: tfsec"* ]]
+  [[ "$output" == *"FAIL  brew doctor warns about what the modules installed: tfsec"* ]] || false
 }
 
 @test "fails on an unlinked keg that the run installed as a dependency" {
@@ -51,7 +51,7 @@ those kegs to fail to run properly once built. Run `brew link` on these:
   python@3.14
 DOCTOR
   run verify_brew_doctor
-  [[ "$output" == *"FAIL  brew doctor warns about what the modules installed: python@3.14"* ]]
+  [[ "$output" == *"FAIL  brew doctor warns about what the modules installed: python@3.14"* ]] || false
 }
 
 @test "fails on a warning that names a tap the run added" {
@@ -60,7 +60,7 @@ Warning: Some taps are not trusted:
   terraform-linters/tap
 DOCTOR
   run verify_brew_doctor
-  [[ "$output" == *"FAIL  brew doctor warns about what the modules installed:"*"terraform-linters/tap"* ]]
+  [[ "$output" == *"FAIL  brew doctor warns about what the modules installed:"*"terraform-linters/tap"* ]] || false
 }
 
 @test "only notes a warning about a package of the environment" {
@@ -71,9 +71,9 @@ You should find replacements for the following formulae:
 Warning: Root certificates in /etc/ssl/cert.pem can trust compromised CAs.
 DOCTOR
   run verify_brew_doctor
-  [[ "$output" != *"FAIL"* ]]
-  [[ "$output" == *"note  brew doctor warns about the environment"*"wget"* ]]
-  [[ "$output" == *"Root certificates"* ]]
+  [[ "$output" != *"FAIL"* ]] || false
+  [[ "$output" == *"note  brew doctor warns about the environment"*"wget"* ]] || false
+  [[ "$output" == *"Root certificates"* ]] || false
 }
 
 @test "does not take a longer name for a name the run installed" {
@@ -83,19 +83,19 @@ Warning: Some installed formulae are deprecated or disabled.
   python@3.14-old
 DOCTOR
   run verify_brew_doctor
-  [[ "$output" != *"FAIL"* ]]
+  [[ "$output" != *"FAIL"* ]] || false
 }
 
 @test "reads warnings in colored output" {
   printf '\033[33mWarning:\033[0m Some installed formulae are deprecated or disabled.\n  tfsec\n' > "$DOCTOR_OUTPUT"
   run verify_brew_doctor
-  [[ "$output" == *"FAIL  brew doctor warns about what the modules installed: tfsec"* ]]
+  [[ "$output" == *"FAIL  brew doctor warns about what the modules installed: tfsec"* ]] || false
 }
 
 @test "fails on output that it cannot read" {
   echo "Something unexpected." > "$DOCTOR_OUTPUT"
   run verify_brew_doctor
-  [[ "$output" == *"FAIL  brew doctor printed output that has no warnings in it"* ]]
+  [[ "$output" == *"FAIL  brew doctor printed output that has no warnings in it"* ]] || false
 }
 
 @test "reads warnings that Homebrew prints as GitHub Actions workflow commands" {
@@ -108,7 +108,7 @@ with debugging if you file an issue.
 ::warning::Some installed formulae are deprecated or disabled.%0AYou should find replacements for the following formulae:%0A%0A  tfsec
 DOCTOR
   run verify_brew_doctor
-  [[ "$output" == *"note  brew doctor warns about the environment"* ]]
-  [[ "$output" == *"FAIL  brew doctor warns about what the modules installed: tfsec"* ]]
-  [[ "$output" != *"%0A"* ]]
+  [[ "$output" == *"note  brew doctor warns about the environment"* ]] || false
+  [[ "$output" == *"FAIL  brew doctor warns about what the modules installed: tfsec"* ]] || false
+  [[ "$output" != *"%0A"* ]] || false
 }

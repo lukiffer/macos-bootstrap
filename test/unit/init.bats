@@ -25,7 +25,6 @@ fi'
 function load_init() {
   # shellcheck source=../../init.sh
   . "$REPO_PATH/init.sh"
-  set +e
 }
 
 @test "sourcing init.sh runs nothing" {
@@ -47,7 +46,7 @@ function load_init() {
   load_init
   run install_updates
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Skipping macOS updates"* ]]
+  [[ "$output" == *"Skipping macOS updates"* ]] || false
   [ -z "$(stub_calls)" ]
 }
 
@@ -72,7 +71,7 @@ function load_init() {
   load_init
   run --separate-stderr install_command_line_tools
   [ "$status" -eq 1 ]
-  [[ "$stderr" == *"does not list the Command Line Tools"* ]]
+  [[ "$stderr" == *"does not list the Command Line Tools"* ]] || false
   run grep -q "^sudo" "$STUB_LOG"
   [ "$status" -eq 1 ]
 }
@@ -102,7 +101,7 @@ git -C $BATS_TEST_TMPDIR/clone checkout feature/branch" ]
   load_init
   run clone_repository
   [ "$status" -eq 0 ]
-  [[ "$output" == *"already exists"* ]]
+  [[ "$output" == *"already exists"* ]] || false
   [ -z "$(stub_calls)" ]
 }
 
@@ -111,7 +110,7 @@ git -C $BATS_TEST_TMPDIR/clone checkout feature/branch" ]
   export MACOSBS__SKIP_UPDATES=true
   run bash "$REPO_PATH/init.sh"
   [ "$status" -eq 128 ]
-  [[ "$output" != *"bootstrap ran"* ]]
+  [[ "$output" != *"bootstrap ran"* ]] || false
 }
 
 @test "init.sh clones a local repository at a ref with the real git" {
@@ -132,7 +131,7 @@ git -C $BATS_TEST_TMPDIR/clone checkout feature/branch" ]
   export MACOSBS__REPOSITORY_PATH="$BATS_TEST_TMPDIR/clone"
   run bash -c "$(cat "$REPO_PATH/init.sh")"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Skipping macOS updates"* ]]
-  [[ "$output" == *"Command Line Tools are already installed"* ]]
-  [[ "$output" == *"bootstrap ran in $BATS_TEST_TMPDIR/clone"* ]]
+  [[ "$output" == *"Skipping macOS updates"* ]] || false
+  [[ "$output" == *"Command Line Tools are already installed"* ]] || false
+  [[ "$output" == *"bootstrap ran in $BATS_TEST_TMPDIR/clone"* ]] || false
 }

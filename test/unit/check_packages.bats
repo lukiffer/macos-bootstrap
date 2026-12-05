@@ -66,9 +66,9 @@ function check_packages() {
   web "$API/cask/raycast.json" '{"token": "raycast", "deprecated": false, "disabled": false}'
   check_packages
   [ "$status" -eq 0 ]
-  [[ "$output" == *"ok    formula  jq"* ]]
-  [[ "$output" == *"ok    cask     raycast"* ]]
-  [[ "$output" == *"0 failures"* ]]
+  [[ "$output" == *"ok    formula  jq"* ]] || false
+  [[ "$output" == *"ok    cask     raycast"* ]] || false
+  [[ "$output" == *"0 failures"* ]] || false
 }
 
 @test "fails on a deprecated formula and names the reason and replacement" {
@@ -77,7 +77,7 @@ function check_packages() {
     "deprecation_replacement_formula": "trivy", "disabled": false}'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"FAIL  formula  tfsec"*"is deprecated: repo_archived; use trivy"* ]]
+  [[ "$output" == *"FAIL  formula  tfsec"*"is deprecated: repo_archived; use trivy"* ]] || false
 }
 
 @test "fails on a disabled cask" {
@@ -85,7 +85,7 @@ function check_packages() {
   web "$API/cask/old-app.json" '{"token": "old-app", "deprecated": true, "disabled": true, "disable_reason": "fails_gatekeeper_check"}'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"FAIL  cask     old-app"*"is disabled: fails_gatekeeper_check"* ]]
+  [[ "$output" == *"FAIL  cask     old-app"*"is disabled: fails_gatekeeper_check"* ]] || false
 }
 
 @test "warns about a package that will be deprecated" {
@@ -93,7 +93,7 @@ function check_packages() {
   web "$API/formula/soon.json" '{"name": "soon", "deprecated": false, "disabled": false, "deprecation_date": "2099-01-01"}'
   check_packages
   [ "$status" -eq 0 ]
-  [[ "$output" == *"WARN  formula  soon"*"2099-01-01"* ]]
+  [[ "$output" == *"WARN  formula  soon"*"2099-01-01"* ]] || false
 }
 
 @test "fails on a renamed formula and names the new name" {
@@ -101,7 +101,7 @@ function check_packages() {
   web "$API/formula.json" '[{"name": "new-name", "oldnames": ["old-name"], "aliases": []}]'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"FAIL  formula  old-name"*"is renamed to new-name"* ]]
+  [[ "$output" == *"FAIL  formula  old-name"*"is renamed to new-name"* ]] || false
 }
 
 @test "fails on a formula alias and names the formula" {
@@ -109,7 +109,7 @@ function check_packages() {
   web "$API/formula.json" '[{"name": "kubernetes-cli", "oldnames": [], "aliases": ["kubectl"]}]'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"FAIL  formula  kubectl"*"is an alias of kubernetes-cli"* ]]
+  [[ "$output" == *"FAIL  formula  kubectl"*"is an alias of kubernetes-cli"* ]] || false
 }
 
 @test "fails on a renamed cask and names the new token" {
@@ -117,7 +117,7 @@ function check_packages() {
   web "$API/cask.json" '[{"token": "gcloud-cli", "old_tokens": ["google-cloud-sdk"]}]'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"FAIL  cask     google-cloud-sdk"*"is renamed to gcloud-cli"* ]]
+  [[ "$output" == *"FAIL  cask     google-cloud-sdk"*"is renamed to gcloud-cli"* ]] || false
 }
 
 @test "fails on a formula name that is a cask" {
@@ -126,7 +126,7 @@ function check_packages() {
   web "$API/cask/azure-cli.json" '{"token": "azure-cli"}'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"FAIL  formula  azure-cli"*"is a cask, not a formula"* ]]
+  [[ "$output" == *"FAIL  formula  azure-cli"*"is a cask, not a formula"* ]] || false
 }
 
 @test "fails on a cask name that is a formula" {
@@ -135,7 +135,7 @@ function check_packages() {
   web "$API/formula/jq.json" '{"name": "jq"}'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"FAIL  cask     jq"*"is a formula, not a cask"* ]]
+  [[ "$output" == *"FAIL  cask     jq"*"is a formula, not a cask"* ]] || false
 }
 
 @test "fails on a package that is not in Homebrew" {
@@ -143,7 +143,7 @@ function check_packages() {
   web "$API/formula.json" '[]'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"FAIL  formula  nothing"*"is not in Homebrew"* ]]
+  [[ "$output" == *"FAIL  formula  nothing"*"is not in Homebrew"* ]] || false
 }
 
 @test "fails, instead of reporting a missing package, when the network is down" {
@@ -151,14 +151,14 @@ function check_packages() {
   export FAKE_WEB_DOWN=true
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"FAIL  formula  jq"*"could not be checked"* ]]
+  [[ "$output" == *"FAIL  formula  jq"*"could not be checked"* ]] || false
 }
 
 @test "fails on a tap package installed without the tap helper" {
   module packer '  install_homebrew_package "hashicorp/tap/packer"'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"is from a tap; install it with install_homebrew_tap_package"* ]]
+  [[ "$output" == *"is from a tap; install it with install_homebrew_tap_package"* ]] || false
 }
 
 @test "fails on raw brew install, brew tap, and brew trust in a module" {
@@ -167,9 +167,9 @@ function check_packages() {
   if true; then brew trust --formula some/tap/thing; fi'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"(raw line 2) runs brew install itself"* ]]
-  [[ "$output" == *"(raw line 3) runs brew tap itself"* ]]
-  [[ "$output" == *"(raw line 4) runs brew trust itself"* ]]
+  [[ "$output" == *"(raw line 2) runs brew install itself"* ]] || false
+  [[ "$output" == *"(raw line 3) runs brew tap itself"* ]] || false
+  [[ "$output" == *"(raw line 4) runs brew trust itself"* ]] || false
 }
 
 @test "ignores brew commands in comments and descriptions, and other brew commands" {
@@ -185,7 +185,7 @@ function check_packages() {
   module tools '  install_homebrew_package "$package"'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"is not a literal name"* ]]
+  [[ "$output" == *"is not a literal name"* ]] || false
 }
 
 @test "passes for a tap formula in the tap's repository" {
@@ -195,7 +195,7 @@ function check_packages() {
 end'
   check_packages
   [ "$status" -eq 0 ]
-  [[ "$output" == *"ok    formula  hashicorp/tap/packer"* ]]
+  [[ "$output" == *"ok    formula  hashicorp/tap/packer"* ]] || false
 }
 
 @test "finds a tap cask in a letter directory" {
@@ -210,7 +210,7 @@ end'
   module packer '  install_homebrew_tap_package "formula" "hashicorp/tap" "packr"'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"is not in the tap's repository"* ]]
+  [[ "$output" == *"is not in the tap's repository"* ]] || false
 }
 
 @test "fails on a tap package that moved to another tap" {
@@ -218,7 +218,7 @@ end'
   web "raw.githubusercontent.com/cirruslabs/homebrew-cli/HEAD/tap_migrations.json" '{"tart": "openai/tools"}'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"has moved to openai/tools"* ]]
+  [[ "$output" == *"has moved to openai/tools"* ]] || false
 }
 
 @test "fails on a tap package that depends on another tap package" {
@@ -228,7 +228,7 @@ end'
 end'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"depends on packages from taps"*"openai/tools/softnet"* ]]
+  [[ "$output" == *"depends on packages from taps"*"openai/tools/softnet"* ]] || false
 }
 
 @test "fails on a deprecated tap package" {
@@ -238,7 +238,7 @@ end'
 end'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"is deprecated in Formula/packer.rb"* ]]
+  [[ "$output" == *"is deprecated in Formula/packer.rb"* ]] || false
 }
 
 @test "fails on a tap helper call with a wrong kind or an official tap" {
@@ -246,6 +246,6 @@ end'
   install_homebrew_tap_package "formula" "homebrew/core" "jq"'
   check_packages
   [ "$status" -eq 1 ]
-  [[ "$output" == *"it must be formula or cask"* ]]
-  [[ "$output" == *"is in an official tap"* ]]
+  [[ "$output" == *"it must be formula or cask"* ]] || false
+  [[ "$output" == *"is in an official tap"* ]] || false
 }
