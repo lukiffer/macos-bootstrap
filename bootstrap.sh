@@ -7,9 +7,72 @@ SCRIPT_PATH="$(
   pwd -P
 )"
 
+# The directory that holds the mutex files of the modules that have run.
+STATE_PATH="${MACOSBS__STATE_PATH:-$HOME/.macos-bootstrap}"
+
+# Prints the name of the environment variable that answers the run prompt of a module, e.g. MACOSBS__RUN_AWS_CLI for
+# the module aws-cli.
+function module_override_name() {
+  local -r module_name="$1"
+  echo "MACOSBS__RUN_$(echo "$module_name" | tr '[:lower:]-' '[:upper:]_')"
+}
+
+# Prints true when the module should run and false when it should not. MACOSBS__RUN_<MODULE> answers the prompt for one
+# module, and MACOSBS__RUN_ALL for every module that has no answer of its own. Without either, it asks the user.
+function should_run_module() {
+  local -r module_name="$1"
+  local -r override_name="$(module_override_name "$module_name")"
+  local answer="${!override_name}"
+  local answer_source="$override_name"
+
+  if [ -z "$answer" ]; then
+    answer="$MACOSBS__RUN_ALL"
+    answer_source="MACOSBS__RUN_ALL"
+  fi
+
+  case "$answer" in
+    true|false)
+      echo >&2 "Using $answer_source=$answer for module $module_name."
+      echo "$answer"
+      ;;
+    "")
+      echo >&2 "Do you want to run this module? (y/N)"
+      local install
+      # An empty or closed input counts as no.
+      read -r install || true
+      if [ "$install" == "y" ]; then
+        echo "true"
+      else
+        echo "false"
+      fi
+      ;;
+    *)
+      echo >&2 "$answer_source must be true or false, not '$answer'."
+      return 1
+      ;;
+  esac
+}
+
+# Puts Homebrew on the PATH once it is installed, so that every module after the homebrew module can use it. A new
+# login shell would do this through .zprofile, but this script and the modules run in the shell that started it.
+function load_homebrew_environment() {
+  if hash brew 2>/dev/null; then
+    return 0
+  fi
+
+  local brew_path
+  for brew_path in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    if [ -x "$brew_path" ]; then
+      eval "$("$brew_path" shellenv)"
+      return 0
+    fi
+  done
+}
+
 function run_module() {
   local -r module_name="$1"
-  local -r mutex_path="$HOME/.macos-bootstrap/.macosbs-mutex--$module_name"
+  local -r module_path="$SCRIPT_PATH/modules/$module_name/install.sh"
+  local -r mutex_path="$STATE_PATH/.macosbs-mutex--$module_name"
 
   # Check if a mutex for a module exists; don't run the same module again
   if [ -f "$mutex_path" ]; then
@@ -22,39 +85,87 @@ function run_module() {
   echo " Module: $module_name"
   echo ""
   echo " This module will:"
-  bash -c ". $SCRIPT_PATH/modules/$module_name/install.sh && describe_actions"
+  bash -c '. "$1" && describe_actions' bash "$module_path"
   echo ""
   echo "--------------------------------------------------------------------------------"
 
-  echo "Do you want to run this module? (y/N)"
-  read -r install
+  local run
+  run="$(should_run_module "$module_name")"
 
-  if [ "$install" == "y" ]; then
-    # Run the module with the utilities sourced
-    bash -c ". $SCRIPT_PATH/modules/@utils/utils.sh && . $SCRIPT_PATH/modules/$module_name/install.sh && install"
+  local result
+  if [ "$run" == "true" ]; then
+    load_homebrew_environment
+
+    # Run the module with the utilities sourced. A command that fails stops the module (errexit), and a failed module
+    # stops the bootstrap sequence without writing its mutex, so the next run tries it again.
+    if ! bash -c 'set -eo pipefail; . "$1"; . "$2"; install' bash "$SCRIPT_PATH/modules/@utils/utils.sh" "$module_path"
+    then
+      echo >&2 ""
+      echo >&2 "The module $module_name failed. Fix the problem and run the bootstrap again to continue from this module."
+      exit 1
+    fi
+    result="ran"
   else
     echo "Opted out of module $module_name"
+    result="opted-out"
   fi
 
-  # Write a mutex file to prevent duplicate runs of the same module
-  touch "$mutex_path"
+  # Write a mutex file to prevent duplicate runs of the same module. It records whether the module ran.
+  echo "$result" > "$mutex_path"
 
   echo "Finished module $module_name."
   echo ""
 }
 
+# Loads the environment file, which can answer every prompt (see the README). MACOSBS__ENV_FILE names the file; it
+# defaults to .macos-bootstrap.env in the repository. Variables in the file replace variables of the same name that are
+# already set.
 function load_environment() {
-  if [ -f .macos-bootstrap.env ]; then
-    echo "Environment file exists; loading it..."
-    env .macos-bootstrap.env
-    echo "Environment file loaded to current shell."
+  local env_path="$SCRIPT_PATH/.macos-bootstrap.env"
+
+  if [ -n "$MACOSBS__ENV_FILE" ]; then
+    env_path="$MACOSBS__ENV_FILE"
+    if [ ! -f "$env_path" ]; then
+      echo >&2 "MACOSBS__ENV_FILE is $env_path, but that file does not exist."
+      return 1
+    fi
+  fi
+
+  if [ -f "$env_path" ]; then
+    echo "Loading the environment file $env_path..."
+    set -a
+    # shellcheck disable=SC1090
+    . "$env_path"
+    set +a
+    echo "Environment file loaded."
   fi
 }
 
 function init_dotfiles() {
-  echo "Do you want to use iCloud Drive to sync your dotfiles? (y/N)"
-  echo ""
-  read -r dotfile_sync
+  if [ -n "$MACOSBS__DOTFILES_BASE_PATH" ]; then
+    echo "Using MACOSBS__DOTFILES_BASE_PATH for dotfiles: $MACOSBS__DOTFILES_BASE_PATH"
+    export DOTFILES_BASE_PATH="$MACOSBS__DOTFILES_BASE_PATH"
+    return
+  fi
+
+  local dotfile_sync
+  case "$MACOSBS__USE_ICLOUD_DOTFILES" in
+    true)
+      dotfile_sync="y"
+      ;;
+    false)
+      dotfile_sync="n"
+      ;;
+    "")
+      echo "Do you want to use iCloud Drive to sync your dotfiles? (y/N)"
+      echo ""
+      read -r dotfile_sync || true
+      ;;
+    *)
+      echo >&2 "MACOSBS__USE_ICLOUD_DOTFILES must be true or false, not '$MACOSBS__USE_ICLOUD_DOTFILES'."
+      return 1
+      ;;
+  esac
 
   if [ "$dotfile_sync" == "y" ]; then
     echo "Using iCloud Drive for dotfile synchronization."
@@ -65,10 +176,22 @@ function init_dotfiles() {
   fi
 }
 
+# Homebrew 7 asks for confirmation before `brew install` and `brew upgrade` when they would install more than the
+# named packages. The user has already chosen to run the module, so the bootstrap turns that question off, unless
+# MACOSBS__HOMEBREW_ASK is true.
+function configure_homebrew() {
+  if [ "$MACOSBS__HOMEBREW_ASK" != "true" ]; then
+    export HOMEBREW_NO_ASK=1
+  fi
+}
+
 function bootstrap() {
   echo "Running bootstrap sequence..."
   # Load environment file if it exists
   load_environment
+
+  mkdir -p "$STATE_PATH"
+  configure_homebrew
 
   # Initialize dotfiles from sync source
   init_dotfiles
@@ -152,4 +275,7 @@ function bootstrap() {
   echo "Completed bootstrap sequence."
 }
 
-bootstrap "$@"
+# Run the bootstrap only when this file is executed, not when a test sources it.
+if [ "${BASH_SOURCE[0]}" == "$0" ]; then
+  bootstrap "$@"
+fi

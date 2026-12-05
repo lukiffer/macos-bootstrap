@@ -1,2 +1,3 @@
 .DS_Store
 .macosbs-mutex--*
+.macos-bootstrap.env
