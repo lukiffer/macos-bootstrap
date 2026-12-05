@@ -97,3 +97,18 @@ DOCTOR
   run verify_brew_doctor
   [[ "$output" == *"FAIL  brew doctor printed output that has no warnings in it"* ]]
 }
+
+@test "reads warnings that Homebrew prints as GitHub Actions workflow commands" {
+  cat > "$DOCTOR_OUTPUT" <<'DOCTOR'
+Please note that these warnings are just used to help the Homebrew maintainers
+with debugging if you file an issue.
+
+::warning::Some installed formulae are deprecated or disabled.%0AYou should find replacements for the following formulae:%0A%0A  wget
+
+::warning::Some installed formulae are deprecated or disabled.%0AYou should find replacements for the following formulae:%0A%0A  tfsec
+DOCTOR
+  run verify_brew_doctor
+  [[ "$output" == *"note  brew doctor warns about the environment"* ]]
+  [[ "$output" == *"FAIL  brew doctor warns about what the modules installed: tfsec"* ]]
+  [[ "$output" != *"%0A"* ]]
+}

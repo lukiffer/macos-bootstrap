@@ -425,6 +425,11 @@ function verify_brew_doctor() {
   # brew doctor exits with 1 when it has warnings. Homebrew colors its output in CI even without a terminal, so the
   # color codes are removed.
   output="$(HOMEBREW_NO_COLOR=1 brew doctor 2>&1 | sed $'s/\x1b\\[[0-9;]*m//g')" || true
+  # In GitHub Actions, Homebrew prints each warning as a workflow command on one line ("::warning::<text>"), with its
+  # line breaks encoded as %0A.
+  output="$(sed 's/^::warning::/Warning: /' <<< "$output")"
+  output="${output//%0A/$'\n'}"
+  output="${output//%25/%}"
   if [ -z "$output" ] || grep -q "Your system is ready to brew" <<< "$output"; then
     check "brew doctor has no warnings" true
     return
