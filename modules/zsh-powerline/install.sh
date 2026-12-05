@@ -3,8 +3,7 @@
 function describe_actions() {
   echo "   📦  Install the powerline (powerlevel10k) plugin from source"
   echo "   📦  Install the patched fonts for powerline"
-  echo "   ❌  Remove existing powerline configuration"
-  echo "   🛠  Configure syncing of powerline config"
+  echo "   🛠  Configure syncing of powerline config (an existing .p10k.zsh is moved aside)"
 }
 
 function install() {
@@ -23,18 +22,15 @@ function install() {
   else
     echo "Patched fonts for Powerline are missing."
     echo "Installing patched fonts..."
+    mkdir -p "$font_path"
     local -r font_repo="https://github.com/romkatv/dotfiles-public/raw/master/.local/share/fonts/NerdFonts"
-    curl -L "$font_repo/MesloLGS%20NF%20Regular.ttf" > "$font_path/MesloLGS NF Regular.ttf"
-    curl -L "$font_repo/MesloLGS%20NF%20Bold.ttf" > "$font_path/MesloLGS NF Bold.ttf"
-    curl -L "$font_repo/MesloLGS%20NF%20Italic.ttf" > "$font_path/MesloLGS NF Italic.ttf"
-    curl -L "$font_repo/MesloLGS%20NF%20Bold%20Italic.ttf" > "$font_path/MesloLGS NF Bold Italic.ttf"
+    curl -fsSL "$font_repo/MesloLGS%20NF%20Regular.ttf" > "$font_path/MesloLGS NF Regular.ttf"
+    curl -fsSL "$font_repo/MesloLGS%20NF%20Bold.ttf" > "$font_path/MesloLGS NF Bold.ttf"
+    curl -fsSL "$font_repo/MesloLGS%20NF%20Italic.ttf" > "$font_path/MesloLGS NF Italic.ttf"
+    curl -fsSL "$font_repo/MesloLGS%20NF%20Bold%20Italic.ttf" > "$font_path/MesloLGS NF Bold Italic.ttf"
     echo "Powerline fonts successfully installed."
   fi
 
-  echo "Removing existing .p10k.zsh..."
-  rm -rf "$HOME/.p10k.zsh"
-  echo "Existing .p10k.zsh removed."
-
-  echo "Symlinking .p10k.zsh to $DOTFILES_BASE_PATH"
-  ln -s "$DOTFILES_BASE_PATH/.p10k.zsh" "$HOME/.p10k.zsh"
+  echo "Symlinking .p10k.zsh to $DOTFILES_BASE_PATH..."
+  link_dotfile ".p10k.zsh"
 }

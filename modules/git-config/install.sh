@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 
 function describe_actions() {
-  echo "   🛠  Configure syncing of .gitconfig"
+  echo "   🛠  Configure syncing of .gitconfig (an existing .gitconfig is moved aside)"
 }
 
 function install() {
   echo "Symlinking .gitconfig from $DOTFILES_BASE_PATH..."
-  ln -s "$DOTFILES_BASE_PATH/.gitconfig" "$HOME/.gitconfig"
-  echo "Symlink created."
+  link_dotfile ".gitconfig"
 }

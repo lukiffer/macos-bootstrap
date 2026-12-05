@@ -7,7 +7,7 @@ function describe_actions() {
 
 function install() {
   echo "Downloading 1Password installer package..."
-  curl -o- https://downloads.1password.com/mac/1Password.pkg > "1Password.pkg"
+  curl -fsSL https://downloads.1password.com/mac/1Password.pkg > "1Password.pkg"
 
   echo "Installing 1Password application..."
   sudo installer -pkg "1Password.pkg" -target /

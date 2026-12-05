@@ -7,11 +7,11 @@ function describe_actions() {
 
 function install() {
   # Remove all persistent apps from the dock
-  defaults delete com.apple.dock persistent-apps
+  defaults write com.apple.dock persistent-apps -array
 
   # Remove all recent apps from the dock
-  defaults delete com.apple.dock recent-apps
+  defaults write com.apple.dock recent-apps -array
 
-  # Restart the dock process
-  killall Dock
+  # Restart the dock process. It is not running when no user is logged in to the desktop, which is not an error.
+  killall Dock || true
 }
