@@ -2,6 +2,7 @@
 
 function describe_actions() {
   echo "   📦  Install the latest packer package from the hashicorp/tap Homebrew tap"
+  echo "   🔐  Trust only the formula hashicorp/tap/packer (Homebrew ignores untrusted taps)"
 }
 
 function install() {

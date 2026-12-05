@@ -5,6 +5,7 @@ function describe_actions() {
   echo "   📦  Install the latest tfenv package from Homebrew"
   echo "   📦  Install the latest tfsec package from Homebrew"
   echo "   📦  Install the latest tflint cask from the terraform-linters/tap Homebrew tap"
+  echo "   🔐  Trust only the cask terraform-linters/tap/tflint (Homebrew ignores untrusted taps)"
   echo "   📦  Install the latest Terraform version via tfenv"
   echo "   🛠  Configure tfenv to use the latest version by default"
 }

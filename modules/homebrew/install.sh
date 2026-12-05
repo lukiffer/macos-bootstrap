@@ -23,9 +23,10 @@ function install() {
   echo "Updating Homebrew..."
   brew update
 
-  local -r upgrade_homebrew_packages=$(confirm \
+  local upgrade_homebrew_packages
+  upgrade_homebrew_packages=$(confirm \
     "UPGRADE_HOMEBREW_PACKAGES" \
-    "Do you want to upgrade all installed homebrew packages (recommended)?")
+    "Do you want to upgrade all installed homebrew packages (recommended)?") || return 1
 
 
   if [ "$upgrade_homebrew_packages" == "true" ]; then

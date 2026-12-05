@@ -7,9 +7,7 @@ function describe_actions() {
 }
 
 function install() {
-  install_homebrew_package "docker"
-  install_homebrew_package "docker-compose"
-
+  # Ask first, so that an invalid MACOSBS__DOCKER_RUNTIME fails before anything is installed.
   local runtime
   runtime=$(choose \
     "DOCKER_RUNTIME" \
@@ -18,6 +16,9 @@ function install() {
     "colima:Colima (command-line VM from Homebrew)" \
     "docker-desktop:Docker Desktop (GUI app; larger companies need a paid license)" \
     "none:None (install only the docker client)") || return 1
+
+  install_homebrew_package "docker"
+  install_homebrew_package "docker-compose"
 
   case "$runtime" in
     colima)

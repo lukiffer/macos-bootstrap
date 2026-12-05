@@ -15,7 +15,15 @@ function confirm() {
       result="false"
     fi
   else
-    result="${!environment_override}"
+    case "${!environment_override}" in
+      true|false)
+        result="${!environment_override}"
+        ;;
+      *)
+        echo >&2 "$environment_override must be true or false."
+        return 1
+        ;;
+    esac
   fi
 
   echo "$result"
